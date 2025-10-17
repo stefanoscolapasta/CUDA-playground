@@ -570,15 +570,13 @@ int main(int argc, char** argv) {
         camera.origin = cameraPos;
         camera.horizontal = right * viewportWidth * -1;
         camera.vertical = up * viewportHeight;
-        camera.lowerLeftCorner = camera.origin + forward * focalLength 
-                                  - camera.horizontal * 0.5f 
-                                  - camera.vertical * 0.5f;
+        camera.lowerLeftCorner = camera.origin + forward * focalLength - camera.horizontal * 0.5f - camera.vertical * 0.5f;
         
         // Map PBO
         uchar4* d_output;
         size_t numBytes;
-        cudaGraphicsMapResources(1, &cudaPboResource, 0);
-        cudaGraphicsResourceGetMappedPointer((void**)&d_output, &numBytes, cudaPboResource);
+        cudaGraphicsMapResources(1, &cudaPboResource, 0); //Synchronization Point: The function inserts a synchronization barrier between OpenGL and CUDA; This prevents race conditions where OpenGL might still be reading/writing when CUDA tries to access it
+        cudaGraphicsResourceGetMappedPointer((void**)&d_output, &numBytes, cudaPboResource); //The driver sets up the virtual address mapping so CUDA can access the physical GPU memory where the PBO lives. This doesn't move data - it just makes the memory visible to CUDA's address space.
         
         // Launch CUDA kernel
         raytraceKernel<<<gridSize, blockSize>>>(d_output, width, height, 
