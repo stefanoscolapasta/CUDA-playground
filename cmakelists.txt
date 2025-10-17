@@ -1,0 +1,86 @@
+cmake_minimum_required(VERSION 3.18)
+project(CUDARayTracer LANGUAGES CXX CUDA)
+
+set(CMAKE_CXX_STANDARD 11)
+set(CMAKE_CUDA_STANDARD 11)
+
+# Export compile commands for IntelliSense
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+# Find CUDA
+find_package(CUDA REQUIRED)
+find_package(OpenGL REQUIRED)
+
+# Set paths to GLFW and GLEW (relative to project root)
+set(GLFW_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../glfw")
+set(GLEW_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../glew")
+
+# GLFW include and library
+set(GLFW_INCLUDE_DIR "${GLFW_DIR}/include")
+if(WIN32)
+    set(GLFW_LIBRARY "${GLFW_DIR}/lib-vc2022/glfw3.lib")
+else()
+    set(GLFW_LIBRARY "${GLFW_DIR}/lib/libglfw3.a")
+endif()
+
+# GLEW include and library
+set(GLEW_INCLUDE_DIR "${GLEW_DIR}/include")
+if(WIN32)
+    set(GLEW_LIBRARY "${GLEW_DIR}/lib/Release/x64/glew32.lib")
+else()
+    set(GLEW_LIBRARY "${GLEW_DIR}/lib/libGLEW.a")
+endif()
+
+# Add executable
+add_executable(raytracer test_raytracer.cu)
+
+# Include directories (target-specific, better for VS IntelliSense)
+target_include_directories(raytracer PRIVATE
+    ${GLFW_INCLUDE_DIR}
+    ${GLEW_INCLUDE_DIR}
+    ${OPENGL_INCLUDE_DIR}
+    ${CUDA_INCLUDE_DIRS}
+)
+
+# Set source file properties to help IntelliSense
+set_source_files_properties(test_raytracer.cu PROPERTIES 
+    LANGUAGE CUDA
+    COMPILE_FLAGS "-Xcompiler /TP"
+)
+
+# For Visual Studio: Force IntelliSense to see include directories
+if(MSVC)
+    set_target_properties(raytracer PROPERTIES
+        VS_GLOBAL_IncludePath "${GLFW_INCLUDE_DIR};${GLEW_INCLUDE_DIR};${CUDA_INCLUDE_DIRS};$(VC_IncludePath);$(WindowsSDK_IncludePath)"
+    )
+endif()
+
+# Set CUDA architectures (adjust based on your GPU)
+set_property(TARGET raytracer PROPERTY CUDA_ARCHITECTURES 75 86 89)
+
+# Link libraries
+target_link_libraries(raytracer
+    ${GLFW_LIBRARY}
+    ${GLEW_LIBRARY}
+    ${OPENGL_LIBRARIES}
+)
+
+# Windows-specific settings
+if(WIN32)
+    target_link_libraries(raytracer opengl32 gdi32)
+    
+    # Copy GLEW DLL to build directory
+    add_custom_command(TARGET raytracer POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${GLEW_DIR}/bin/Release/x64/glew32.dll"
+        $<TARGET_FILE_DIR:raytracer>
+    )
+endif()
+
+# Set CUDA flags
+set(CMAKE_CUDA_FLAGS "${CMAKE_CUDA_FLAGS} -allow-unsupported-compiler")
+
+# Optional: Set release optimizations
+if(CMAKE_BUILD_TYPE STREQUAL "Release")
+    set(CMAKE_CUDA_FLAGS "${CMAKE_CUDA_FLAGS} -O3 -use_fast_math")
+endif()
